@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docket Sentinel</title><link rel="icon" href="/assets/icon.png">
+<style>
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#0f1623;color:#e6ebf2}
+header{display:flex;gap:12px;align-items:center;padding:14px 22px;background:#151f30;border-bottom:1px solid #26344d}
+header img{width:40px;height:40px;border-radius:9px}h1{font-size:20px;margin:0}header small{color:#8fa3bf}
+main{display:grid;grid-template-columns:320px 1fr;gap:18px;padding:18px 22px}
+.card{background:#151f30;border:1px solid #26344d;border-radius:10px;padding:14px}
+label{display:block;font-size:13px;color:#8fa3bf;margin:10px 0 4px}textarea,input{width:100%;box-sizing:border-box;background:#0f1623;color:#e6ebf2;border:1px solid #33435f;border-radius:6px;padding:8px;font:inherit}
+button{background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer;margin:10px 6px 0 0}button.sec{background:#33435f}
+.f{border-left:4px solid #5a6b80;padding:8px 12px;margin:10px 0;background:#0f1623;border-radius:4px}
+.f.high{border-color:#ef4444}.f.medium{border-color:#f59e0b}.u{font-size:11px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:#26344d}
+.meta{color:#8fa3bf;font-size:12px}a{color:#7cb3ff}.err{color:#fca5a5;font-size:13px}.note{color:#8fa3bf;font-size:12px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><img src="/assets/icon.png" alt=""><div><h1>Docket Sentinel</h1><small>New federal filings for the parties you watch, in plain English</small></div></header>
+<main>
+<section class="card">
+<label>Parties to watch (one per line; add aliases after a | e.g. <i>Washington Metropolitan Area Transit Authority | WMATA</i>)</label>
+<textarea id="parties" rows="7"></textarea>
+<label>Court RSS feeds (CM/ECF ids, comma separated)</label><input id="courts" placeholder="dcd, mdb, flsd">
+<label><input type="checkbox" id="clfeed" style="width:auto"> Also search CourtListener (keyless feed, all federal courts)</label>
+<label><input type="checkbox" id="clapi" style="width:auto"> CourtListener API (needs free token in config.local.json)</label>
+<button onclick="save()">Save watchlist</button>
+<button onclick="run(false)">Check now</button><button class="sec" onclick="run(true)">Offline demo</button>
+<p class="note">Offline demo uses real public feed snapshots captured 2026-11-28 (bundled). Try parties: <i>Regal Cinemas</i>, <i>Judicial Watch</i>, <i>WMATA</i>.</p>
+<p class="note">Read-only: Docket Sentinel only reads public RSS/Atom feeds. Summaries explain the entry type and are not legal advice. Many courts disable RSS; state trial courts are not covered.</p>
+</section>
+<section class="card"><div id="status" class="meta">Save a watchlist, then press Check now.</div><div id="out"></div>
+<p><a href="/api/digest.md" target="_blank">Download digest (Markdown)</a></p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p,b){const r=await fetch(p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function wl(){return{parties:$('parties').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[n,...a]=l.split('|').map(x=>x.trim());return{name:n,aliases:a.filter(Boolean)}}),
+ courts:$('courts').value.split(',').map(s=>s.trim()).filter(Boolean),use_courtlistener_feed:$('clfeed').checked,use_courtlistener_api:$('clapi').checked}}
+async function load(){const w=await api('/api/watchlist');$('parties').value=w.parties.map(p=>[p.name,...p.aliases].join(' | ')).join('\n');$('courts').value=w.courts.join(', ');$('clfeed').checked=w.use_courtlistener_feed;$('clapi').checked=w.use_courtlistener_api}
+async function save(){try{await api('/api/watchlist',wl());$('status').textContent='Watchlist saved.'}catch(e){$('status').innerHTML='<span class=err>'+esc(e.message)+'</span>'}}
+async function run(off){$('status').textContent='Checking…';$('out').innerHTML='';try{await api('/api/watchlist',wl());const r=await api('/api/check',{offline:off});
+$('status').innerHTML=`Checked ${esc(r.checked_at)} · scanned ${r.scanned} entries · <b>${r.new.length} new</b><br>`+r.polled.map(esc).join(' · ')+r.errors.map(e=>'<div class=err>'+esc(e)+'</div>').join('');
+$('out').innerHTML=r.new.length?r.new.map(f=>`<div class="f ${f.urgency}"><span class=u>${f.urgency}</span> <b>${esc(f.case_title)}</b><div class=meta>${esc(f.court)} · ${esc(f.case_number)} · ${esc(f.filed)} · watching ${esc(f.party)}</div><p><b>${esc(f.entry_type||'Docket entry')}</b><br>${esc(f.plain)}</p><a href="${esc(f.link)}" target=_blank rel=noopener>Open on court site</a></div>`).join(''):'<p>No new filings since the last check.</p>'}
+catch(e){$('status').innerHTML='<span class=err>'+esc(e.message)+'</span>'}}
+load();
+</script></body></html>

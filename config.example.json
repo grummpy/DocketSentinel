@@ -1,0 +1,4 @@
+{
+  "_comment": "Copy to config.local.json (git-ignored). Optional: a free CourtListener API token adds full docket-entry descriptions. Or set COURTLISTENER_TOKEN.",
+  "courtlistener_token": ""
+}

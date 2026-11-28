@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Docket Sentinel
+Comment=Plain-English alerts for new federal court filings
+Exec=sh -c 'cd "$(dirname "%k")" && ./launch.sh'
+Icon=assets/icon.png
+Terminal=true
+Categories=Utility;
